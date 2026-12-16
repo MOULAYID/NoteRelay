@@ -1,6 +1,12 @@
 # NoteRelay
 
-**Record. Understand. Revisit.**
+NoteRelay is a local-first Chrome extension prototype for recording tab or microphone audio, transcribing it with a user-supplied Gemini key, and organizing study material around transcript evidence.
+
+## Review the prototype
+
+- [Supported environments](docs/SUPPORT.md) explains what the preview covers.
+- [Verification evidence](docs/TESTING.md) separates deterministic checks from browser and manual verification.
+- [Privacy notes](docs/PRIVACY.md) explain local storage and the external transcription boundary.
 
 A local-first Chrome extension for tab audio and classroom microphone recordings. Save the audio first, transcribe with your own Gemini key, and create study materials that link back to their transcript evidence.
 
