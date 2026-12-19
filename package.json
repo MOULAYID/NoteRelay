@@ -42,11 +42,11 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
-    "eslint": "10.14.0",
+    "eslint": "10.17.0",
     "fake-indexeddb": "6.2.7",
     "prettier": "^3.9.10",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.1",
+    "typescript-eslint": "8.76.0",
     "vitest": "5.1.0"
   }
 }
