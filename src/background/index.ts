@@ -3,6 +3,7 @@ import { db } from "../storage/db";
 import { getSettings, getKey } from "../storage/settings";
 import { id } from "../domain/types";
 import { locate } from "../domain/timeline";
+import { normalizeMediaUrl } from "../domain/media-url";
 let creating: Promise<void> | undefined;
 let starting = false;
 const engineURL = chrome.runtime.getURL("offscreen.html");
@@ -68,8 +69,7 @@ async function start(
       source === "tab" ? (tab?.title ?? "Online lecture") : "Classroom lecture";
     let pageUrl: string | undefined;
     if (source === "tab" && tab?.url) {
-      const u = new URL(tab.url);
-      pageUrl = `${u.origin}${u.pathname}${u.hostname.endsWith("youtube.com") ? `?v=${u.searchParams.get("v") ?? ""}` : ""}`;
+      pageUrl = normalizeMediaUrl(tab.url);
     }
     await db.sessions.add({
       id: sid,

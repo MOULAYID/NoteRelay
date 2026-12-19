@@ -1,3 +1,5 @@
+import { normalizeMediaUrl } from "../domain/media-url";
+
 // Injected only after a user grants activeTab. No page-main-world bridge or external messages.
 (() => {
   const host = globalThis as typeof globalThis & {
@@ -9,10 +11,7 @@
   let last = "";
   const clean = (value: string) => {
     try {
-      const u = new URL(value);
-      if (u.hostname.endsWith("youtube.com"))
-        return `${u.origin}${u.pathname}?v=${u.searchParams.get("v") ?? ""}`;
-      return `${u.origin}${u.pathname}`;
+      return normalizeMediaUrl(value);
     } catch {
       return "";
     }

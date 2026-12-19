@@ -18,7 +18,6 @@ const options = {
     background: "src/background/index.ts",
     offscreen: "src/offscreen/index.ts",
     ui: "src/ui/index.tsx",
-    player: "src/content/player.ts",
     worklet: "src/audio/worklet.ts",
   },
   bundle: true,
@@ -31,10 +30,20 @@ const options = {
   legalComments: "eof",
   minify: !process.argv.includes("--watch"),
 };
+// Chrome injects player.js as a classic script, not a module.
+const playerOptions = {
+  ...options,
+  entryPoints: { player: "src/content/player.ts" },
+  splitting: false,
+  format: "iife",
+};
 if (process.argv.includes("--watch")) {
-  const ctx = await context(options);
-  await ctx.watch();
-} else await build(options);
+  const contexts = await Promise.all([
+    context(options),
+    context(playerOptions),
+  ]);
+  await Promise.all(contexts.map((ctx) => ctx.watch()));
+} else await Promise.all([build(options), build(playerOptions)]);
 
 let notices =
   "NoteRelay runtime dependency notices\n\nEmbedded Roboto font terms: see ROBOTO-LICENSE.txt.\n\n";
