@@ -77,7 +77,7 @@ test("browser-rendered interface: navigation and microphone settings with explic
   });
   await page.goto("https://noterelay.test/index.html");
   await expect(
-    page.getByRole("heading", { name: "Listen. Learn. Revisit." }),
+    page.getByRole("heading", { name: "Capture. Transcript. Study." }),
   ).toBeVisible();
   await page.getByRole("button", { name: "♩ Microphone", exact: true }).click();
   await expect(page.getByLabel("Input device")).toBeVisible();

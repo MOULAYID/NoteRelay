@@ -50,7 +50,7 @@ test("loads a packaged extension, settings, and library without errors", async (
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${extensionId}/index.html`);
   await expect(
-    page.getByRole("heading", { name: "Listen. Learn. Revisit." }),
+    page.getByRole("heading", { name: "Capture. Transcript. Study." }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Library", exact: false })
