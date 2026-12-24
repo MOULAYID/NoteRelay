@@ -101,10 +101,9 @@ test("browser-rendered interface: navigation and microphone settings with explic
   await expect(
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("API key", { exact: true })).toHaveAttribute(
-    "type",
-    "password",
-  );
+  await expect(
+    page.getByLabel("Gemini API key", { exact: true }),
+  ).toHaveAttribute("type", "password");
   expect(errors).toEqual([]);
   await browser.close();
 });

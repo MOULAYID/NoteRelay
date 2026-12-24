@@ -130,3 +130,58 @@ export async function apiError(response: Response): Promise<ProviderError> {
       "Google rejected the request parameters. Test notes and transcription audio separately in Settings. Saved audio is retained.",
   );
 }
+
+/** Provider-neutral HTTP error. Never echoes provider response bodies. */
+export async function providerHttpError(
+  label: string,
+  response: Response,
+): Promise<ProviderError> {
+  // Consume the body so the connection can close; never surface its contents.
+  try {
+    await response.text();
+  } catch {
+    /* ignore */
+  }
+  const prefix = `${label} HTTP ${response.status}: `;
+  if (response.status === 401 || response.status === 403)
+    return new ProviderError(
+      false,
+      prefix +
+        `${label} rejected the API key or account access. Check the key, billing, and model access, then test again in Settings.`,
+    );
+  if (response.status === 429)
+    return new ProviderError(
+      true,
+      prefix +
+        "Quota or rate limit reached. Check your provider usage and billing; retry later. Saved audio is retained.",
+    );
+  if (response.status === 408 || response.status >= 500)
+    return new ProviderError(
+      true,
+      prefix +
+        `${label} is temporarily unavailable or the request timed out. Saved audio is retained.`,
+    );
+  if (response.status === 404)
+    return new ProviderError(
+      false,
+      prefix +
+        "The selected model or endpoint was not found. Check the model ID (and custom base URL) in Settings.",
+    );
+  if (response.status === 413)
+    return new ProviderError(
+      false,
+      prefix + "The request is too large. Saved audio is retained.",
+    );
+  return new ProviderError(
+    false,
+    prefix +
+      `${label} rejected the request parameters. Check the model ID in Settings. Saved audio is retained.`,
+  );
+}
+
+export function networkError(label: string): ProviderError {
+  return new ProviderError(
+    true,
+    `${label} network request interrupted or timed out. Saved audio is safe.`,
+  );
+}

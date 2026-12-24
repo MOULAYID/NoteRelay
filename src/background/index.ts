@@ -1,6 +1,6 @@
 import { CommandSchema, safeError, PlayerSchema } from "../domain/validation";
 import { db } from "../storage/db";
-import { getSettings, getKey } from "../storage/settings";
+import { getSettings, getKeys } from "../storage/settings";
 import { id } from "../domain/types";
 import { locate } from "../domain/timeline";
 import { normalizeMediaUrl } from "../domain/media-url";
@@ -122,8 +122,8 @@ chrome.runtime.onMessage.addListener((raw, sender, reply) => {
   if (raw?.target) return false;
   if (sender.id !== chrome.runtime.id) return false;
   if (sender.url === engineURL && raw.type === "ENGINE_CONFIG") {
-    Promise.all([getKey(), getSettings()]).then(([key, settings]) =>
-      reply({ key, settings }),
+    Promise.all([getKeys(), getSettings()]).then(([keys, settings]) =>
+      reply({ keys, settings }),
     );
     return true;
   }

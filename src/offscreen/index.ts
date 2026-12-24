@@ -34,7 +34,10 @@ function requestWorklet(type: string) {
     node?.port.postMessage({ type, requestId });
   });
 }
-async function config(): Promise<{ key: string; settings: Settings }> {
+async function config(): Promise<{
+  keys: Partial<Record<import("../domain/types").ProviderId, string>>;
+  settings: Settings;
+}> {
   return chrome.runtime.sendMessage({ type: "ENGINE_CONFIG" });
 }
 async function tickJobs() {
@@ -42,7 +45,8 @@ async function tickJobs() {
   processing = true;
   try {
     const c = await config();
-    if (c.key) await runOne(c.key);
+    if (Object.keys(c.keys ?? {}).length)
+      await runOne({ keys: c.keys, settings: c.settings });
   } finally {
     processing = false;
   }

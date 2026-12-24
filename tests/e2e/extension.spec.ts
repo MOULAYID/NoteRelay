@@ -159,11 +159,13 @@ test("persists an API key only when requested and removes it", async () => {
     page.getByText("Settings saved.", { exact: true }),
   ).toBeVisible();
   const storage = await page.evaluate(async () => ({
-    local: await chrome.storage.local.get("apiKey"),
-    session: await chrome.storage.session.get("apiKey"),
+    local: await chrome.storage.local.get("apiKeys"),
+    session: await chrome.storage.session.get("apiKeys"),
   }));
   expect(storage.local).toEqual({});
-  expect(storage.session.apiKey).toBe("test-not-a-real-api-key");
+  expect(storage.session.apiKeys).toEqual({
+    gemini: "test-not-a-real-api-key",
+  });
   await page
     .getByRole("checkbox", { name: "Remember key on this device" })
     .check();
@@ -171,15 +173,27 @@ test("persists an API key only when requested and removes it", async () => {
   await expect
     .poll(() =>
       page.evaluate(
-        async () => (await chrome.storage.local.get("apiKey")).apiKey,
+        async () =>
+          (
+            (await chrome.storage.local.get("apiKeys")) as {
+              apiKeys?: { gemini?: string };
+            }
+          ).apiKeys?.gemini,
       ),
     )
     .toBe("test-not-a-real-api-key");
-  await page.getByRole("button", { name: "Remove key", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Remove Gemini key", exact: true })
+    .click();
   await expect
     .poll(() =>
       page.evaluate(
-        async () => (await chrome.storage.local.get("apiKey")).apiKey,
+        async () =>
+          (
+            (await chrome.storage.local.get("apiKeys")) as {
+              apiKeys?: { gemini?: string };
+            }
+          ).apiKeys?.gemini,
       ),
     )
     .toBeUndefined();

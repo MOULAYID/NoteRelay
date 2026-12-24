@@ -1,5 +1,12 @@
+export type ProviderId =
+  "gemini" | "openai" | "groq" | "anthropic" | "openrouter" | "custom";
 export type Source = "tab" | "microphone" | "import" | "sample";
-export interface Marker { id: string; at: number; label: string; createdAt: number; }
+export interface Marker {
+  id: string;
+  at: number;
+  label: string;
+  createdAt: number;
+}
 export type CaptureState =
   "starting" | "recording" | "paused" | "stopped" | "interrupted" | "error";
 export interface Session {
@@ -102,6 +109,7 @@ export interface Job {
   nextRun: number;
   leaseUntil: number;
   model: string;
+  provider?: ProviderId;
   language: string;
   format?: NoteFormat;
   length?: string;
@@ -119,6 +127,9 @@ export interface Usage {
   elapsedMs: number;
 }
 export interface Settings {
+  transcriptionProvider: ProviderId;
+  notesProvider: ProviderId;
+  customBaseUrl: string;
   transcriptionModel: string;
   summaryModel: string;
   language: string;
@@ -135,6 +146,9 @@ export interface ReviewState {
   updatedAt: number;
 }
 export const DEFAULT_SETTINGS: Settings = {
+  transcriptionProvider: "gemini",
+  notesProvider: "gemini",
+  customBaseUrl: "",
   transcriptionModel: "gemini-3.5-flash-lite",
   summaryModel: "gemini-3.5-flash-lite",
   language: "auto",

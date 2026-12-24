@@ -12,7 +12,7 @@ The extension does not attach unrelated browsing history, unrelated tabs, or mic
 
 ## Third-party processing
 
-Gemini requests go to `generativelanguage.googleapis.com` under the user's Google API project. Provider policies, quotas, billing, retention, region, and applicable terms govern this processing. Do not assume a free quota is available or appropriate for public distribution. Current Google terms distinguish EEA/UK/Swiss distribution and regional data-use rules. Review the linked official terms before release or use with sensitive material.
+AI requests go only to the provider the user selects in Settings (Gemini, OpenAI, Groq, Anthropic, OpenRouter, or a custom OpenAI-compatible endpoint), under the user's own API account with that provider. Audio is sent only to the chosen transcription provider; transcript text only to the chosen notes provider. Provider policies, quotas, billing, retention, region, and applicable terms govern this processing. Do not assume a free quota is available or appropriate for public distribution. Review the provider's official terms before release or use with sensitive material.
 
 API transport uses HTTPS. NoteRelay does not claim EU-only processing, zero provider retention, automatic GDPR compliance, or an encrypted local vault. Public distribution requires a reviewed privacy notice matching the actual release.
 

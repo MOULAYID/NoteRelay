@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "NoteRelay",
-  "description": "Record or import lectures locally, transcribe with your Gemini key, and study with timestamp-linked notes. No account needed.",
-  "version": "0.3.1",
+  "description": "Record or import lectures locally, transcribe with your own AI provider key, and study with timestamp-linked notes. No account needed.",
+  "version": "0.4.0",
   "minimum_chrome_version": "116",
   "permissions": [
     "tabCapture",
@@ -15,7 +15,11 @@
     "alarms"
   ],
   "host_permissions": [
-    "https://generativelanguage.googleapis.com/*"
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://api.groq.com/*",
+    "https://api.anthropic.com/*",
+    "https://openrouter.ai/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -39,6 +43,7 @@
   },
   "options_page": "settings.html",
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https://generativelanguage.googleapis.com"
-  }
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https:"
+  },
+  "optional_host_permissions": ["https://*/*"]
 }
