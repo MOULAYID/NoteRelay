@@ -37,6 +37,8 @@ const NotesSnapshot = z
       "study-guide",
       "flashcards",
       "quiz",
+      "glossary",
+      "chapters",
     ]),
     language: z.string().max(100),
     model: z.string().max(200),
@@ -55,7 +57,7 @@ export const ChapterSchema = z
       .object({
         sessionId: Id,
         lectureTitle: z.string().max(500),
-        kind: z.enum(["tab", "microphone"]),
+        kind: z.enum(["tab", "microphone", "import", "sample"]),
         recordedAt: Timestamp,
         url: WebURL.optional(),
       })

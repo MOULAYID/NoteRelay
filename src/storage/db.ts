@@ -8,6 +8,7 @@ import type {
   Notes,
   Job,
   Usage,
+  ReviewState,
 } from "../domain/types";
 export class NoteRelayDB extends Dexie {
   studyDocuments!: Table<StudyDocument, string>;
@@ -18,6 +19,7 @@ export class NoteRelayDB extends Dexie {
   notes!: Table<Notes, string>;
   jobs!: Table<Job, string>;
   usage!: Table<Usage, string>;
+  reviews!: Table<ReviewState, string>;
   constructor(name = "NoteRelay") {
     super(name);
     this.version(1).stores({
@@ -31,6 +33,8 @@ export class NoteRelayDB extends Dexie {
     });
     // Additive migration: retain every pre-existing lecture, audio block and note.
     this.version(2).stores({ studyDocuments: "id,updatedAt,title" });
+    // v3 (rebuild): study-mode review state only. Existing tables untouched.
+    this.version(3).stores({ reviews: "id,notesId,updatedAt" });
   }
 }
 export const db = new NoteRelayDB();
@@ -92,8 +96,15 @@ export async function removeSession(sessionId: string) {
       db.notes,
       db.jobs,
       db.usage,
+      db.reviews,
     ],
     async () => {
+      const noteIds = await db.notes
+        .where("sessionId")
+        .equals(sessionId)
+        .primaryKeys();
+      if (noteIds.length)
+        await db.reviews.where("notesId").anyOf(noteIds).delete();
       await removeAudio(sessionId);
       const jobs = await db.jobs
         .where("sessionId")
@@ -153,4 +164,36 @@ export async function readPCM(sessionId: string, start: number, end: number) {
       "NR:Some audio blocks are missing. Export saved portions for recovery.",
     );
   return parts;
+}
+
+/** Delete the whole local library. Settings and any API key are kept. */
+export async function deleteLibrary() {
+  await db.transaction(
+    "rw",
+    [
+      db.sessions,
+      db.blocks,
+      db.anchors,
+      db.transcripts,
+      db.notes,
+      db.jobs,
+      db.usage,
+      db.studyDocuments,
+      db.reviews,
+    ],
+    async () => {
+      for (const table of [
+        db.blocks,
+        db.anchors,
+        db.transcripts,
+        db.notes,
+        db.jobs,
+        db.usage,
+        db.studyDocuments,
+        db.reviews,
+        db.sessions,
+      ])
+        await table.clear();
+    },
+  );
 }

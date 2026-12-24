@@ -23,3 +23,16 @@ The initial implementation includes the above code paths. Consult TESTING.md for
 7. Chrome Web Store privacy/distribution review and only then a Store submission.
 
 Cloud accounts, billing, collaboration, Notion integration, PDF generation, and slide OCR are deliberately postponed. The personal-key prototype must not imply a hosted SaaS or a public distribution approval.
+
+
+## Rebuild stages (2026-12-24)
+
+1. **Local loop — implemented in v0.3.0:** capture/import/sample → save →
+   transcribe (user key) → correct transcript/speakers → timestamped study
+   notes → TXT/SRT/VTT/Markdown/PDF/CSV export → full backup re-import.
+   Verified by unit/integration tests; real tab capture and live Gemini
+   still need the manual checklist in TESTING.md.
+2. **Searchable course library + study mode — implemented locally;**
+   read-only web sharing is designed in STORE_AND_PAID.md, not built.
+3. **Billing/release — designed only** (test-mode checkout, usage meter,
+   store materials). No paid feature is presented as working.

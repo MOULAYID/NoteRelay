@@ -594,3 +594,111 @@ summary {
 .document-editor .button-row button {
   font-size: 12px;
 }
+
+/* --- v0.3 rebuild: preflight, import, markers, study mode, dark theme --- */
+.preflight {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #dce6fc;
+  background: #f2f6ff;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  border: 1px solid #c9d6ee;
+  border-radius: 9px;
+  background: #eef3ff;
+  color: #245ce4;
+  padding: 10px 15px;
+  font-weight: 600;
+  font-size: 14px;
+  margin: 0;
+}
+.file-button input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.file-button:focus-within {
+  outline: 3px solid #88adff;
+  outline-offset: 2px;
+}
+.import-row { margin-top: 12px; }
+.markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 14px 0;
+}
+.speaker { color: #245ce4; }
+.bookmark { padding: 2px 6px; margin-left: 6px; }
+.segment-edit { display: grid; gap: 8px; flex: 1; }
+.speed { display: flex; align-items: center; gap: 8px; }
+.speed select { width: auto; padding: 6px; }
+.flashcard {
+  border: 1px solid #e2e8f1;
+  border-radius: 10px;
+  padding: 14px;
+  margin: 10px 0;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.explanation.warn { color: #9a3412; }
+.audio-player { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+:root[data-theme="dark"] {
+  color: #e6ecf5;
+  background: #0f1622;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] body { background: #0f1622; }
+:root[data-theme="dark"] .brand,
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] h2,
+:root[data-theme="dark"] h3 { color: #e6ecf5; }
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .capture,
+:root[data-theme="dark"] .notes-document,
+:root[data-theme="dark"] .lecture-card,
+:root[data-theme="dark"] .flashcard,
+:root[data-theme="dark"] .empty {
+  background: #16202f;
+  border-color: #27364c;
+  color: #e6ecf5;
+}
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea {
+  background: #101a29;
+  border-color: #2c3d57;
+  color: #e6ecf5;
+}
+:root[data-theme="dark"] .muted,
+:root[data-theme="dark"] .hint,
+:root[data-theme="dark"] .tiny { color: #9fb0c7; }
+:root[data-theme="dark"] header { border-bottom-color: #27364c; }
+:root[data-theme="dark"] .preflight {
+  background: #14263f;
+  border-color: #2c4a73;
+}
+:root[data-theme="dark"] .file-button,
+:root[data-theme="dark"] .secondary {
+  background: #1b2c44;
+  border-color: #33507c;
+  color: #a9c6ff;
+}
+:root[data-theme="dark"] nav button { color: #9fb0c7; }
+:root[data-theme="dark"] nav button.active { color: #a9c6ff; }
+:root[data-theme="dark"] .segment { border-bottom-color: #27364c; }
+:root[data-theme="dark"] .notice { background: #1b2c44; color: #dbe7fa; }
+:root[data-theme="dark"] .notice.danger { background: #3d1d1d; color: #ffd7d7; }
+:root[data-theme="dark"] .notice.success { background: #173526; color: #c9f2dc; }

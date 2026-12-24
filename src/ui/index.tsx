@@ -2,7 +2,10 @@ import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { useData } from "./use-data";
 import { AddToDocument, StudyDocuments } from "./study-documents";
-import { db, readPCM, removeAudio, removeSession } from "../storage/db";
+import { db, readPCM, removeAudio, removeSession, deleteLibrary } from "../storage/db";
+import { importAudioFile } from "../audio/import";
+import { exportLibraryBackup, importLibraryBackup, parseLibraryBackup } from "../storage/backup";
+import { addMarker, flashcardsFromNotes, flashcardsToCSV, notesToMarkdown, sampleLecture, sessionMatches, transcriptToSRT, transcriptToText, transcriptToVTT } from "../domain/study";
 import {
   getSettings,
   getKey,
@@ -76,6 +79,11 @@ function App() {
     [key, setKey] = useState(""),
     [hasKey, setHasKey] = useState(false);
   const [query, setQuery] = useState(""),
+    [libQuery, setLibQuery] = useState(""),
+    [courseFilter, setCourseFilter] = useState(""),
+    [authorized, setAuthorized] = useState(false),
+    [speed, setSpeed] = useState(1),
+    [revealed, setRevealed] = useState<Record<string, boolean>>({}),
     [edit, setEdit] = useState<Segment[] | null>(null),
     [format, setFormat] = useState<NoteFormat>("summary"),
     [language, setLanguage] = useState("English"),
@@ -126,9 +134,17 @@ function App() {
     [session?.id],
     [] as import("../domain/types").Job[],
   );
+  const allTranscripts = useData(() => db.transcripts.toArray(), [], [] as Transcript[]);
+  const allNotes = useData(() => db.notes.toArray(), [], [] as Notes[]);
   const transcript =
     transcripts.find((t) => t.id === selectedTranscript) || transcripts.at(-1);
   const note = notes.find((n) => n.id === selectedNotes) || notes.at(-1);
+  const reviews = useData(
+    () => (note ? db.reviews.where("notesId").equals(note.id).toArray() : Promise.resolve([])),
+    [note?.id],
+    [] as import("../domain/types").ReviewState[],
+  );
+  const courses = [...new Set(sessions.map((x) => x.course).filter(Boolean))] as string[];
   const active =
     !!session && ["starting", "recording", "paused"].includes(session.state);
   const activeOther = engine.active && engine.sessionId !== session?.id;
@@ -157,8 +173,19 @@ function App() {
   }, []);
   useEffect(() => {
     const current = sessions.find((s) => s.id === engine.sessionId);
-    if (engine.active && current) setSource(current.source);
+    if (engine.active && current && (current.source === "tab" || current.source === "microphone"))
+      setSource(current.source);
   }, [engine.sessionId, engine.active, sessions]);
+  useEffect(() => {
+    const dark =
+      settings.theme === "dark" ||
+      (settings.theme === "system" &&
+        matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [settings.theme]);
+  useEffect(() => {
+    if (player.current) player.current.playbackRate = speed;
+  }, [speed, audio]);
   useEffect(() => {
     setEdit(null);
     setPart(0);
@@ -295,7 +322,74 @@ function App() {
       "Saved as a new transcript version. Existing notes retain their original source version.",
     );
   }
-  function exportText(kind: "transcript" | "notes" | "json") {
+  async function importFile(file: File) {
+    const imported = await importAudioFile(file, (f) =>
+      setMessage(`Importing audio locally… ${Math.round(f * 100)}%`),
+    );
+    setSelected(imported.id);
+    setView("transcript");
+    setMessage(
+      "Audio imported and saved locally. Play it back, export it, or transcribe it when ready.",
+    );
+  }
+  async function addSample() {
+    const sample = sampleLecture();
+    await db.transaction("rw", db.sessions, db.transcripts, db.notes, async () => {
+      await db.sessions.add(sample.session);
+      await db.transcripts.add(sample.transcript);
+      await db.notes.bulkAdd(sample.notes);
+    });
+    setSelected(sample.session.id);
+    setView("notes");
+    setMessage("Sample lecture added. Try study mode, search, and exports — no account or key needed.");
+  }
+  async function markMoment(at?: number) {
+    const target =
+      at !== undefined
+        ? session
+        : sessions.find((x) => x.id === engine.sessionId) || session;
+    if (!target) return;
+    const seconds = at ?? target.totalSamples / target.sampleRate;
+    await db.sessions.update(target.id, {
+      markers: addMarker(target, seconds),
+      updatedAt: Date.now(),
+    });
+    setMessage(`Marker saved at ${stamp(seconds)}.`);
+  }
+  async function backupExport() {
+    const backup = await exportLibraryBackup();
+    download(
+      new Blob([JSON.stringify(backup)], { type: "application/json" }),
+      `NoteRelay-backup-${new Date().toISOString().slice(0, 10)}.noterelay-backup.json`,
+    );
+    setMessage(
+      `Backup exported: ${backup.sessions.length} lectures with audio, transcripts, notes and documents. It contains no API key. Keep it somewhere private.`,
+    );
+  }
+  async function backupImport(file: File) {
+    if (file.size > 1024 * 1024 * 1024)
+      throw new Error("NR:Backup is over 1 GB. Split the library before importing.");
+    let raw: unknown;
+    try { raw = JSON.parse(await file.text()); } catch {
+      throw new Error("NR:That backup file is not valid JSON.");
+    }
+    const result = await importLibraryBackup(parseLibraryBackup(raw));
+    setView("library");
+    setMessage(
+      `Backup imported as new copies: ${result.sessions} lectures, ${result.documents} study documents. Nothing existing was overwritten.`,
+    );
+  }
+  async function reviewCard(cardKey: string, status: "known" | "review") {
+    if (!note) return;
+    await db.reviews.put({
+      id: `${note.id}:${cardKey}`,
+      notesId: note.id,
+      cardKey,
+      status,
+      updatedAt: Date.now(),
+    });
+  }
+  function exportText(kind: "transcript" | "notes" | "json" | "srt" | "vtt" | "csv") {
     if (!session) return;
     if (kind === "json") {
       download(
@@ -306,25 +400,32 @@ function App() {
       );
       return;
     }
+    if (kind === "srt" || kind === "vtt") {
+      if (!transcript) return;
+      download(
+        new Blob(
+          [kind === "srt" ? transcriptToSRT(transcript.segments) : transcriptToVTT(transcript.segments)],
+          { type: "text/plain;charset=utf-8" },
+        ),
+        `NoteRelay-${session.id}.${kind}`,
+      );
+      return;
+    }
+    if (kind === "csv") {
+      if (!note) return;
+      download(
+        new Blob([flashcardsToCSV(note, transcripts.find((t) => t.id === note.transcriptId))], {
+          type: "text/csv;charset=utf-8",
+        }),
+        `NoteRelay-flashcards.csv`,
+      );
+      return;
+    }
     const text =
       kind === "transcript"
-        ? transcript?.segments
-            .map((s) => `[${stamp(s.start)}] ${s.text}`)
-            .join("\n\n")
+        ? transcript && transcriptToText(session, transcript)
         : note &&
-          `# ${note.title}\n\n${note.sections
-            .map(
-              (s) =>
-                `## ${s.heading}${s.kind === "explanation" ? " (supplementary explanation)" : ""}\n\n${s.content}\n\nSources: ${s.sourceIds
-                  .map((i) => {
-                    const seg = transcripts
-                      .find((t) => t.id === note.transcriptId)
-                      ?.segments.find((x) => x.id === i);
-                    return seg ? `[${stamp(seg.start)}] (${i})` : i;
-                  })
-                  .join(", ")}`,
-            )
-            .join("\n\n")}\n\n${note.warnings.join("\n")}`;
+          notesToMarkdown(note, transcripts.find((t) => t.id === note.transcriptId));
     if (text)
       download(
         new Blob([text], { type: "text/plain;charset=utf-8" }),
@@ -335,8 +436,26 @@ function App() {
     <header>
       <a className="brand" href="index.html">
         <span className="brand-icon">▥</span>NoteRelay
-        <span className="version">preview</span>
+        <span className="version">v0.3 local-first</span>
       </a>
+      <button
+        className="icon-button"
+        aria-label="Toggle dark theme"
+        onClick={() =>
+          void perform(async () => {
+            const next = {
+              ...settings,
+              theme: (document.documentElement.dataset.theme === "dark"
+                ? "light"
+                : "dark") as Settings["theme"],
+            };
+            setSettings(next);
+            await saveSettings(next);
+          })
+        }
+      >
+        ◐
+      </button>
       <button
         className="icon-button"
         aria-label="Open settings"
@@ -590,6 +709,37 @@ function App() {
                   <option value="English and French">English + French</option>
                 </select>
               </label>
+              <label>
+                Vocabulary (names and technical terms, one per line)
+                <textarea
+                  value={settings.vocabulary}
+                  placeholder={"Fourier transform\nla récupération active\nDr. Nguyen"}
+                  onChange={(e) =>
+                    setSettings({ ...settings, vocabulary: e.target.value })
+                  }
+                />
+              </label>
+              <p className="hint">
+                Sent with transcription/notes requests to preserve spelling in
+                French and English. Stored only on this device until you
+                process a lecture.
+              </p>
+              <label>
+                Theme
+                <select
+                  value={settings.theme}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      theme: e.target.value as Settings["theme"],
+                    })
+                  }
+                >
+                  <option value="system">Match system</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
+              </label>
               <label className="check">
                 <input
                   type="checkbox"
@@ -615,6 +765,18 @@ function App() {
               >
                 Set up microphone
               </button>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    await saveSettings(settings);
+                    setMessage("Preferences saved.");
+                  })
+                }
+              >
+                Save preferences
+              </button>
             </section>
             <section className="card">
               <h2>Privacy and storage</h2>
@@ -627,6 +789,38 @@ function App() {
                 Notes are generated from audio and may miss visual material.
                 Review important facts against the source.
               </p>
+              <p>
+                <strong>Stays on this device:</strong> recordings, imports,
+                transcripts, notes, markers, courses, review state and
+                backups. <strong>Sent to Google only when you transcribe or
+                generate notes:</strong> the audio windows or transcript text,
+                your language choice and vocabulary list, using your own API
+                key. There is no NoteRelay account, sync, sharing server or
+                analytics in this release.
+              </p>
+              <div className="button-row">
+                <button className="secondary" disabled={busy} onClick={() => void perform(backupExport)}>
+                  Export full backup ↓
+                </button>
+                <button
+                  className="text-button destructive"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Delete the entire local library — every recording, transcript, note and document? Export a backup first if unsure. Settings and API key are kept.",
+                      )
+                    )
+                      void perform(async () => {
+                        await deleteLibrary();
+                        setSelected("");
+                        setMessage("Local library deleted.");
+                      });
+                  }}
+                >
+                  Delete entire library
+                </button>
+              </div>
               <a
                 href="https://ai.google.dev/gemini-api/terms"
                 target="_blank"
@@ -644,8 +838,8 @@ function App() {
       {header}
       <div className="intro">
         <div className="eyebrow">YOUR LECTURE, CONNECTED</div>
-        <h1>Listen. Learn. Revisit.</h1>
-        <p className="muted">Keep the words. Find the moment.</p>
+        <h1>Capture. Transcript. Study.</h1>
+        <p className="muted">Record or import a lecture, then review it by timestamp — no account needed.</p>
       </div>
       {alerts}
       {(view !== "documents" || engine.active) && (
@@ -701,6 +895,27 @@ function App() {
               </p>
             </>
           )}
+          {!engine.active && (
+            <div className="preflight" role="note">
+              <strong>Before you record</strong>
+              <span>
+                {source === "tab"
+                  ? "NoteRelay captures only this tab's audio — not your microphone, other tabs, or your screen."
+                  : "NoteRelay captures only the selected microphone."}{" "}
+                Audio is saved on this device first. Nothing is uploaded
+                unless you later choose Gemini transcription
+                {settings.progressive ? " (progressive upload is ON in Settings)" : ""}.
+              </span>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={authorized}
+                  onChange={(e) => setAuthorized(e.target.checked)}
+                />
+                I am authorized to record this lecture
+              </label>
+            </div>
+          )}
           <div className="record-row">
             <span
               className={engine.active ? "record-dot live" : "record-dot"}
@@ -748,6 +963,13 @@ function App() {
                 {engine.paused ? "Resume" : "Pause"}
               </button>
               <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => void perform(async () => markMoment())}
+              >
+                ⚑ Marker
+              </button>
+              <button
                 className="stop"
                 disabled={busy}
                 onClick={() =>
@@ -762,7 +984,7 @@ function App() {
           ) : (
             <button
               className="full"
-              disabled={busy}
+              disabled={busy || !authorized}
               onClick={() => void perform(start)}
             >
               ● Start recording
@@ -785,6 +1007,26 @@ function App() {
               ? `Saved locally through ${stamp(session.totalSamples / session.sampleRate)}`
               : "Audio is saved locally before processing"}
           </div>
+          {!engine.active && (
+            <div className="button-row import-row">
+              <label className="file-button">
+                Import audio file
+                <input
+                  type="file"
+                  accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.opus,.webm,.flac"
+                  aria-label="Import audio file"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void perform(async () => importFile(file));
+                  }}
+                />
+              </label>
+              <button className="secondary" disabled={busy} onClick={() => void perform(addSample)}>
+                Try sample lecture
+              </button>
+            </div>
+          )}
           {activeOther && (
             <p className="hint">
               Another lecture is recording. Controls above apply to that active
@@ -852,6 +1094,18 @@ function App() {
         <section className="audio-player">
           <span className="tiny">{audioLabel}</span>
           <audio controls autoPlay ref={player} src={audio} />
+          <label className="speed">
+            Speed
+            <select
+              aria-label="Playback speed"
+              value={speed}
+              onChange={(e) => setSpeed(Number(e.target.value))}
+            >
+              {[0.75, 1, 1.25, 1.5, 2].map((v) => (
+                <option key={v} value={v}>{v}×</option>
+              ))}
+            </select>
+          </label>
         </section>
       )}
       {view === "transcript" && (
@@ -861,8 +1115,9 @@ function App() {
               <span className="empty-icon">≋</span>
               <h2>Your lecture starts here</h2>
               <p>
-                Record a tab or classroom lecture, then transcribe the saved
-                audio. Your words will appear here with source timestamps.
+                Record, import an audio file, or try the sample lecture
+                above. Transcribed words appear here with source timestamps
+                you can click to revisit the moment.
               </p>
             </div>
           ) : (
@@ -897,7 +1152,9 @@ function App() {
               <div className="segments">
                 {(edit ?? transcript.segments)
                   .filter((s) =>
-                    s.text.toLowerCase().includes(query.toLowerCase()),
+                    `${s.speaker ?? ""} ${s.text}`
+                      .toLowerCase()
+                      .includes(query.toLowerCase()),
                   )
                   .map((s) => (
                     <article className="segment" key={s.id}>
@@ -911,6 +1168,21 @@ function App() {
                         {stamp(s.start)}
                       </button>
                       {edit ? (
+                        <span className="segment-edit">
+                          <input
+                            aria-label={`Speaker at ${stamp(s.start)}`}
+                            placeholder="Speaker (optional)"
+                            value={s.speaker ?? ""}
+                            onChange={(e) =>
+                              setEdit(
+                                edit.map((x) =>
+                                  x.id === s.id
+                                    ? { ...x, speaker: e.target.value || undefined }
+                                    : x,
+                                ),
+                              )
+                            }
+                          />
                         <textarea
                           aria-label={`Transcript at ${stamp(s.start)}`}
                           value={s.text}
@@ -924,12 +1196,37 @@ function App() {
                             )
                           }
                         />
+                        </span>
                       ) : (
-                        <p>{s.text}</p>
+                        <p>
+                          {s.speaker && <strong className="speaker">{s.speaker}: </strong>}
+                          {s.text}
+                          <button
+                            className="text-button bookmark"
+                            aria-label={`Bookmark ${stamp(s.start)}`}
+                            onClick={() => void perform(async () => markMoment(s.start))}
+                          >
+                            ⚑
+                          </button>
+                        </p>
                       )}
                     </article>
                   ))}
               </div>
+              {!!session?.markers?.length && (
+                <div className="markers" aria-label="Bookmarked moments">
+                  <strong>Markers</strong>
+                  {session.markers.map((m) => (
+                    <button
+                      key={m.id}
+                      className="timestamp"
+                      onClick={() => void perform(async () => playback(m.at))}
+                    >
+                      ⚑ {stamp(m.at)} {m.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="button-row">
                 {edit ? (
                   <>
@@ -951,11 +1248,14 @@ function App() {
                     >
                       Edit transcript
                     </button>
-                    <button
-                      className="text-button"
-                      onClick={() => exportText("transcript")}
-                    >
-                      Export TXT ↓
+                    <button className="text-button" onClick={() => exportText("transcript")}>
+                      TXT ↓
+                    </button>
+                    <button className="text-button" onClick={() => exportText("srt")}>
+                      SRT ↓
+                    </button>
+                    <button className="text-button" onClick={() => exportText("vtt")}>
+                      VTT ↓
                     </button>
                   </>
                 )}
@@ -1031,6 +1331,8 @@ function App() {
                     "study-guide",
                     "flashcards",
                     "quiz",
+                    "glossary",
+                    "chapters",
                   ].map((v) => (
                     <option key={v} value={v}>
                       {v.replaceAll("-", " ")}
@@ -1106,6 +1408,11 @@ function App() {
                         Supplementary AI explanation
                       </span>
                     )}
+                    {s.kind === "lecture" && !s.sourceIds.length && (
+                      <span className="explanation warn">
+                        ⚠ Insufficient transcript evidence
+                      </span>
+                    )}
                     <p>{s.content}</p>
                     <div className="sources">
                       {s.sourceIds.map((sid) => {
@@ -1147,9 +1454,57 @@ function App() {
                   );
                 }}
               />
-              <button className="secondary" onClick={() => exportText("notes")}>
-                Export Markdown ↓
-              </button>
+              {(note.format === "flashcards" || note.format === "quiz") && (
+                <section className="card study-mode" aria-label="Study mode">
+                  <h2>Study mode</h2>
+                  <p className="hint">
+                    {reviews.filter((r) => r.status === "known").length} known ·{" "}
+                    {reviews.filter((r) => r.status === "review").length} to review ·{" "}
+                    {flashcardsFromNotes(note).length} cards. Progress is stored
+                    only on this device.
+                  </p>
+                  {flashcardsFromNotes(note).map((card, i) => {
+                    const key = `${i}:${card.front}`;
+                    const state = reviews.find((r) => r.cardKey === key)?.status;
+                    return (
+                      <article className="flashcard" key={key}>
+                        <strong>{card.front}</strong>
+                        {state && <span className="explanation">{state === "known" ? "Known" : "Needs review"}</span>}
+                        {revealed[key] ? (
+                          <>
+                            <p>{card.back}</p>
+                            <div className="button-row">
+                              <button className="secondary" onClick={() => void perform(async () => reviewCard(key, "known"))}>
+                                I know this
+                              </button>
+                              <button className="secondary" onClick={() => void perform(async () => reviewCard(key, "review"))}>
+                                Review again
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <button
+                            className="secondary"
+                            onClick={() => setRevealed({ ...revealed, [key]: true })}
+                          >
+                            Reveal answer
+                          </button>
+                        )}
+                      </article>
+                    );
+                  })}
+                </section>
+              )}
+              <div className="button-row">
+                <button className="secondary" onClick={() => exportText("notes")}>
+                  Export Markdown ↓
+                </button>
+                {(note.format === "flashcards" || note.format === "quiz") && (
+                  <button className="secondary" onClick={() => exportText("csv")}>
+                    Export flashcards CSV ↓
+                  </button>
+                )}
+              </div>
             </>
           ) : (
             <div className="empty">
@@ -1187,30 +1542,69 @@ function App() {
           </div>
           <input
             aria-label="Search library"
-            placeholder="Search lecture titles…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search titles, courses, transcripts and notes…"
+            value={libQuery}
+            onChange={(e) => setLibQuery(e.target.value)}
           />
+          {!!courses.length && (
+            <label>
+              Course
+              <select
+                aria-label="Filter by course"
+                value={courseFilter}
+                onChange={(e) => setCourseFilter(e.target.value)}
+              >
+                <option value="">All courses</option>
+                {courses.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="button-row">
+            <button className="secondary" disabled={busy} onClick={() => void perform(backupExport)}>
+              Export full backup ↓
+            </button>
+            <label className="file-button">
+              Import backup
+              <input
+                type="file"
+                accept="application/json,.json"
+                aria-label="Import library backup"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void perform(async () => backupImport(file));
+                }}
+              />
+            </label>
+          </div>
           {sessions
-            .filter((s) => s.title.toLowerCase().includes(query.toLowerCase()))
+            .filter(
+              (s) =>
+                (!courseFilter || s.course === courseFilter) &&
+                sessionMatches(s, allTranscripts, allNotes, libQuery),
+            )
             .map((s) => (
               <button
                 className={`lecture-card ${session?.id === s.id ? "selected" : ""}`}
                 key={s.id}
                 onClick={() => {
                   setSelected(s.id);
-                  setQuery("");
+                  setLibQuery("");
+                  setView("transcript");
                 }}
               >
                 <span className="lecture-icon">
-                  {s.source === "tab" ? "▣" : "♩"}
+                  {s.source === "tab" ? "▣" : s.source === "microphone" ? "♩" : s.source === "sample" ? "✦" : "⇩"}
                 </span>
                 <span>
                   <strong>{s.title}</strong>
                   <span className="tiny muted">
                     {new Date(s.createdAt).toLocaleDateString()} ·{" "}
                     {stamp(s.totalSamples / s.sampleRate)} · {s.state}
-                    {s.audioDeleted ? " · audio deleted" : ""}
+                    {s.course ? ` · ${s.course}` : ""}
+                    {s.audioDeleted ? " · no audio attached" : ""}
                   </span>
                 </span>
               </button>
@@ -1229,6 +1623,19 @@ function App() {
                   onChange={(e) =>
                     void db.sessions.update(session.id, {
                       title: e.target.value,
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Course / group
+                <input
+                  value={session.course ?? ""}
+                  maxLength={120}
+                  placeholder="e.g. Biology 101"
+                  onChange={(e) =>
+                    void db.sessions.update(session.id, {
+                      course: e.target.value || undefined,
                     })
                   }
                 />

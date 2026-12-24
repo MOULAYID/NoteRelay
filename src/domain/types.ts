@@ -1,4 +1,5 @@
-export type Source = "tab" | "microphone";
+export type Source = "tab" | "microphone" | "import" | "sample";
+export interface Marker { id: string; at: number; label: string; createdAt: number; }
 export type CaptureState =
   "starting" | "recording" | "paused" | "stopped" | "interrupted" | "error";
 export interface Session {
@@ -17,6 +18,8 @@ export interface Session {
   error?: string;
   progressive: boolean;
   activeTranscriptId?: string;
+  course?: string;
+  markers?: Marker[];
 }
 export interface AudioBlock {
   id: string;
@@ -45,6 +48,7 @@ export interface Segment {
   end: number;
   text: string;
   approximate: boolean;
+  speaker?: string;
 }
 export interface Transcript {
   id: string;
@@ -64,7 +68,9 @@ export type NoteFormat =
   | "takeaways"
   | "study-guide"
   | "flashcards"
-  | "quiz";
+  | "quiz"
+  | "glossary"
+  | "chapters";
 export interface NoteSection {
   heading: string;
   content: string;
@@ -99,6 +105,7 @@ export interface Job {
   language: string;
   format?: NoteFormat;
   length?: string;
+  vocabulary?: string;
   error?: string;
   createdAt: number;
 }
@@ -117,6 +124,15 @@ export interface Settings {
   language: string;
   rememberKey: boolean;
   progressive: boolean;
+  vocabulary: string;
+  theme: "system" | "light" | "dark";
+}
+export interface ReviewState {
+  id: string;
+  notesId: string;
+  cardKey: string;
+  status: "known" | "review";
+  updatedAt: number;
 }
 export const DEFAULT_SETTINGS: Settings = {
   transcriptionModel: "gemini-3.5-flash-lite",
@@ -124,6 +140,8 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "auto",
   rememberKey: false,
   progressive: false,
+  vocabulary: "",
+  theme: "system",
 };
 export function id() {
   return crypto.randomUUID();

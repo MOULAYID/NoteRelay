@@ -15,6 +15,7 @@ export const TranscriptSchema = z.object({
         start: z.number().finite().nonnegative(),
         end: z.number().finite().nonnegative(),
         text: z.string().max(12000),
+        speaker: z.string().max(80).optional(),
       }),
     )
     .max(500),

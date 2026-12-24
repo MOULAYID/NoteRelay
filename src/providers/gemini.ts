@@ -20,6 +20,7 @@ export interface TranscriptionProvider {
     duration: number,
     language: string,
     offset: number,
+    vocabulary?: string,
   ): Promise<ProviderResult<Segment[]>>;
 }
 export interface StudyProvider {
@@ -30,6 +31,7 @@ export interface StudyProvider {
     format: NoteFormat,
     language: string,
     length: string,
+    vocabulary?: string,
   ): Promise<ProviderResult<ReturnType<typeof NotesSchema.parse>>>;
 }
 const API = "https://generativelanguage.googleapis.com/v1beta";
@@ -133,6 +135,7 @@ const transcriptionJSON = {
           start: { type: "NUMBER" },
           end: { type: "NUMBER" },
           text: { type: "STRING" },
+          speaker: { type: "STRING" },
         },
         required: ["start", "end", "text"],
       },
@@ -162,13 +165,13 @@ const notesJSON = {
   required: ["title", "sections", "warnings"],
 };
 export const gemini: TranscriptionProvider & StudyProvider = {
-  async transcribe(key, model, audio, duration, language, offset) {
+  async transcribe(key, model, audio, duration, language, offset, vocabulary = "") {
     const result = await request(
       key,
       model,
       [
         {
-          text: `Transcribe ALL intelligible speech verbatim, without translation. Language: ${language}. This audio is ${duration.toFixed(3)} seconds long. Segment timestamps are seconds relative to THIS audio, between 0 and ${duration.toFixed(3)}. Use short complete phrases. Do not invent speech in silence. Return empty segments for silence. Mark unintelligible speech [unclear].`,
+          text: `Transcribe ALL intelligible speech verbatim, without translation. Language: ${language}. This audio is ${duration.toFixed(3)} seconds long. Segment timestamps are seconds relative to THIS audio, between 0 and ${duration.toFixed(3)}. Use short complete phrases. Do not invent speech in silence. Return empty segments for silence. Mark unintelligible speech [unclear]. Preserve accents and technical terms exactly. If speakers are clearly distinguishable, set speaker to a short label such as Professor or Student; if uncertain, omit speaker rather than guessing.${vocabulary.trim() ? ` Preferred spellings for names/terms: ${vocabulary.trim().slice(0, 2000)}.` : ""}`,
         },
         { inlineData: { mimeType: "audio/wav", data: await base64(audio) } },
       ],
@@ -200,9 +203,9 @@ export const gemini: TranscriptionProvider & StudyProvider = {
         })),
     };
   },
-  async generate(key, model, transcript, format, language, length) {
+  async generate(key, model, transcript, format, language, length, vocabulary = "") {
     const input = JSON.stringify(
-      transcript.segments.map((s) => ({ id: s.id, text: s.text })),
+      transcript.segments.map((s) => ({ id: s.id, speaker: s.speaker, text: s.text })),
     );
     if (input.length > 800000)
       throw new ProviderError(
@@ -214,7 +217,7 @@ export const gemini: TranscriptionProvider & StudyProvider = {
       model,
       [
         {
-          text: `Create ${format} in ${language}, ${length} length, from this transcript JSON. For flashcards use each heading as a question and content as its answer. For quiz include questions, answers and brief explanations in separate sections. Every lecture section must cite at least one sourceIds entry from the provided IDs. Supplementary explanations must be kind explanation and clearly identified. Report unclear terms and missing visual context. Never reconstruct silent slide content, formulas, or unheard numbers.\nSOURCE TRANSCRIPT:\n${input}`,
+          text: `Create ${format} in ${language}, ${length} length, from this transcript JSON. For flashcards use each heading as a question and content as its answer. For quiz include questions, answers and brief explanations in separate sections. Every lecture section must cite at least one sourceIds entry from the provided IDs. Supplementary explanations must be kind explanation and clearly identified. Report unclear terms and missing visual context. Never reconstruct silent slide content, formulas, or unheard numbers. For glossary, each heading is a term and content its lecture-grounded definition. For chapters, each heading is a chapter title with a timestamp-ordered summary. If evidence is insufficient for a claim, omit it and add a warning instead of guessing.${vocabulary.trim() ? ` Preferred spellings: ${vocabulary.trim().slice(0, 2000)}.` : ""}\nSOURCE TRANSCRIPT:\n${input}`,
         },
       ],
       notesJSON,

@@ -51,6 +51,7 @@ export async function enqueueTranscription(
           leaseUntil: 0,
           model: transcript.model,
           language: transcript.language,
+          vocabulary: settings.vocabulary,
           createdAt: Date.now(),
         });
     }
@@ -121,6 +122,7 @@ export async function enqueueNotes(
     language,
     format,
     length,
+    vocabulary: settings.vocabulary,
     createdAt: Date.now(),
   });
   return jobId;
@@ -205,6 +207,7 @@ export async function runOne(key: string) {
         (job.end - job.start) / s.sampleRate,
         job.language,
         job.start / s.sampleRate,
+        job.vocabulary,
       );
       await db.transaction(
         "rw",
@@ -248,6 +251,7 @@ export async function runOne(key: string) {
         job.format ?? "summary",
         job.language,
         job.length ?? "medium",
+        job.vocabulary,
       );
       await db.transaction("rw", db.notes, db.jobs, db.usage, async () => {
         await db.notes.add({
@@ -259,7 +263,7 @@ export async function runOne(key: string) {
           format: job.format ?? "summary",
           language: job.language,
           model: job.model,
-          promptVersion: "notes-v1",
+          promptVersion: "notes-v2",
         });
         await db.jobs.update(job.id, {
           status: "done",
