@@ -1,4 +1,12 @@
-export type Source = "tab" | "microphone";
+export type ProviderId =
+  "gemini" | "openai" | "groq" | "anthropic" | "openrouter" | "custom";
+export type Source = "tab" | "microphone" | "import" | "sample";
+export interface Marker {
+  id: string;
+  at: number;
+  label: string;
+  createdAt: number;
+}
 export type CaptureState =
   "starting" | "recording" | "paused" | "stopped" | "interrupted" | "error";
 export interface Session {
@@ -17,6 +25,8 @@ export interface Session {
   error?: string;
   progressive: boolean;
   activeTranscriptId?: string;
+  course?: string;
+  markers?: Marker[];
 }
 export interface AudioBlock {
   id: string;
@@ -45,6 +55,7 @@ export interface Segment {
   end: number;
   text: string;
   approximate: boolean;
+  speaker?: string;
 }
 export interface Transcript {
   id: string;
@@ -64,7 +75,9 @@ export type NoteFormat =
   | "takeaways"
   | "study-guide"
   | "flashcards"
-  | "quiz";
+  | "quiz"
+  | "glossary"
+  | "chapters";
 export interface NoteSection {
   heading: string;
   content: string;
@@ -96,9 +109,11 @@ export interface Job {
   nextRun: number;
   leaseUntil: number;
   model: string;
+  provider?: ProviderId;
   language: string;
   format?: NoteFormat;
   length?: string;
+  vocabulary?: string;
   error?: string;
   createdAt: number;
 }
@@ -112,18 +127,35 @@ export interface Usage {
   elapsedMs: number;
 }
 export interface Settings {
+  transcriptionProvider: ProviderId;
+  notesProvider: ProviderId;
+  customBaseUrl: string;
   transcriptionModel: string;
   summaryModel: string;
   language: string;
   rememberKey: boolean;
   progressive: boolean;
+  vocabulary: string;
+  theme: "system" | "light" | "dark";
+}
+export interface ReviewState {
+  id: string;
+  notesId: string;
+  cardKey: string;
+  status: "known" | "review";
+  updatedAt: number;
 }
 export const DEFAULT_SETTINGS: Settings = {
+  transcriptionProvider: "gemini",
+  notesProvider: "gemini",
+  customBaseUrl: "",
   transcriptionModel: "gemini-3.5-flash-lite",
   summaryModel: "gemini-3.5-flash-lite",
   language: "auto",
   rememberKey: false,
   progressive: false,
+  vocabulary: "",
+  theme: "system",
 };
 export function id() {
   return crypto.randomUUID();

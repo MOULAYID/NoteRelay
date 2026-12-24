@@ -77,13 +77,13 @@ test("browser-rendered interface: navigation and microphone settings with explic
   });
   await page.goto("https://noterelay.test/index.html");
   await expect(
-    page.getByRole("heading", { name: "Listen. Learn. Revisit." }),
+    page.getByRole("heading", { name: "Capture. Transcript. Study." }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "♩ Microphone", exact: true }).click();
+  await page.getByRole("button", { name: "Microphone", exact: true }).click();
   await expect(page.getByLabel("Input device")).toBeVisible();
   await page.getByRole("button", { name: "Notes", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "✧ Generate notes" }),
+    page.getByRole("button", { name: "Generate notes" }),
   ).toBeDisabled();
   await page
     .getByRole("button", { name: "Library", exact: false })
@@ -101,10 +101,9 @@ test("browser-rendered interface: navigation and microphone settings with explic
   await expect(
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("API key", { exact: true })).toHaveAttribute(
-    "type",
-    "password",
-  );
+  await expect(
+    page.getByLabel("Gemini API key", { exact: true }),
+  ).toHaveAttribute("type", "password");
   expect(errors).toEqual([]);
   await browser.close();
 });

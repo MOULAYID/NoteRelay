@@ -1,6 +1,19 @@
 import { db } from "../storage/db";
-import { id, type Settings, type Job, type NoteFormat } from "../domain/types";
-import { gemini, ProviderError } from "../providers/gemini";
+import {
+  DEFAULT_SETTINGS,
+  id,
+  type ProviderId,
+  type Settings,
+  type Job,
+  type NoteFormat,
+} from "../domain/types";
+import {
+  notesProvider,
+  transcriptionProvider,
+  ProviderError,
+} from "../providers/index";
+import { assertCanTranscribe } from "../providers/registry";
+import type { ApiKeys } from "../storage/settings";
 import { readPCM } from "../storage/db";
 import { wavHeader } from "../audio/pcm";
 export const WINDOW_SECONDS = 30;
@@ -9,6 +22,7 @@ export async function enqueueTranscription(
   settings: Settings,
   final = false,
 ) {
+  assertCanTranscribe(settings.transcriptionProvider);
   await db.transaction("rw", db.sessions, db.transcripts, db.jobs, async () => {
     const s = await db.sessions.get(sessionId);
     if (!s || s.audioDeleted) return;
@@ -50,7 +64,9 @@ export async function enqueueTranscription(
           nextRun: 0,
           leaseUntil: 0,
           model: transcript.model,
+          provider: settings.transcriptionProvider,
           language: transcript.language,
+          vocabulary: settings.vocabulary,
           createdAt: Date.now(),
         });
     }
@@ -118,9 +134,11 @@ export async function enqueueNotes(
     nextRun: 0,
     leaseUntil: 0,
     model: settings.summaryModel,
+    provider: settings.notesProvider,
     language,
     format,
     length,
+    vocabulary: settings.vocabulary,
     createdAt: Date.now(),
   });
   return jobId;
@@ -183,7 +201,16 @@ export async function finishTranscript(tid: string) {
         : "partial",
   });
 }
-export async function runOne(key: string) {
+export interface RunContext {
+  keys: ApiKeys;
+  settings: Settings;
+}
+export async function runOne(context: string | RunContext) {
+  // A bare string is the legacy single Gemini key (existing tests/callers).
+  const { keys, settings }: RunContext =
+    typeof context === "string"
+      ? { keys: { gemini: context }, settings: DEFAULT_SETTINGS }
+      : context;
   const job = await claimJob();
   if (!job) return false;
   const started = performance.now();
@@ -198,13 +225,19 @@ export async function runOne(key: string) {
         [wavHeader(job.end - job.start, s.sampleRate), ...pcm],
         { type: "audio/wav" },
       );
-      const result = await gemini.transcribe(
-        key,
+      const providerId: ProviderId =
+        job.provider ?? settings.transcriptionProvider;
+      const result = await transcriptionProvider(
+        providerId,
+        settings,
+      ).transcribe(
+        keys[providerId] ?? "",
         job.model,
         blob,
         (job.end - job.start) / s.sampleRate,
         job.language,
         job.start / s.sampleRate,
+        job.vocabulary,
       );
       await db.transaction(
         "rw",
@@ -241,13 +274,15 @@ export async function runOne(key: string) {
     } else {
       const t = await db.transcripts.get(job.transcriptId);
       if (!t) throw new ProviderError(false, "Transcript no longer exists.");
-      const result = await gemini.generate(
-        key,
+      const providerId: ProviderId = job.provider ?? settings.notesProvider;
+      const result = await notesProvider(providerId, settings).generate(
+        keys[providerId] ?? "",
         job.model,
         t,
         job.format ?? "summary",
         job.language,
         job.length ?? "medium",
+        job.vocabulary,
       );
       await db.transaction("rw", db.notes, db.jobs, db.usage, async () => {
         await db.notes.add({
@@ -259,7 +294,7 @@ export async function runOne(key: string) {
           format: job.format ?? "summary",
           language: job.language,
           model: job.model,
-          promptVersion: "notes-v1",
+          promptVersion: "notes-v2",
         });
         await db.jobs.update(job.id, {
           status: "done",

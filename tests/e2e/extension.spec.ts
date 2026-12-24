@@ -50,7 +50,7 @@ test("loads a packaged extension, settings, and library without errors", async (
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${extensionId}/index.html`);
   await expect(
-    page.getByRole("heading", { name: "Listen. Learn. Revisit." }),
+    page.getByRole("heading", { name: "Capture. Transcript. Study." }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Library", exact: false })
@@ -74,7 +74,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
     page.getByText("Microphone permission granted.", { exact: false }),
   ).toBeVisible();
   await page.goto(`chrome-extension://${extensionId}/index.html`);
-  await page.getByRole("button", { name: "♩ Microphone", exact: true }).click();
+  await page.getByRole("button", { name: "Microphone", exact: true }).click();
   await page
     .getByRole("button", { name: "● Start recording", exact: true })
     .click();
@@ -120,7 +120,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
   expect(wav.readUInt32LE(40)).toBe(wav.byteLength - 44);
   // Simulate renderer loss while capturing; reopening engine marks saved session interrupted.
   await reopened
-    .getByRole("button", { name: "♩ Microphone", exact: true })
+    .getByRole("button", { name: "Microphone", exact: true })
     .click();
   await reopened
     .getByRole("button", { name: "● Start recording", exact: true })
@@ -133,7 +133,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
   // Trigger a new engine from trusted UI by opening a new recording. Previous session must survive.
   await reopened.reload();
   await reopened
-    .getByRole("button", { name: "♩ Microphone", exact: true })
+    .getByRole("button", { name: "Microphone", exact: true })
     .click();
   await reopened
     .getByRole("button", { name: "● Start recording", exact: true })
@@ -159,11 +159,13 @@ test("persists an API key only when requested and removes it", async () => {
     page.getByText("Settings saved.", { exact: true }),
   ).toBeVisible();
   const storage = await page.evaluate(async () => ({
-    local: await chrome.storage.local.get("apiKey"),
-    session: await chrome.storage.session.get("apiKey"),
+    local: await chrome.storage.local.get("apiKeys"),
+    session: await chrome.storage.session.get("apiKeys"),
   }));
   expect(storage.local).toEqual({});
-  expect(storage.session.apiKey).toBe("test-not-a-real-api-key");
+  expect(storage.session.apiKeys).toEqual({
+    gemini: "test-not-a-real-api-key",
+  });
   await page
     .getByRole("checkbox", { name: "Remember key on this device" })
     .check();
@@ -171,15 +173,27 @@ test("persists an API key only when requested and removes it", async () => {
   await expect
     .poll(() =>
       page.evaluate(
-        async () => (await chrome.storage.local.get("apiKey")).apiKey,
+        async () =>
+          (
+            (await chrome.storage.local.get("apiKeys")) as {
+              apiKeys?: { gemini?: string };
+            }
+          ).apiKeys?.gemini,
       ),
     )
     .toBe("test-not-a-real-api-key");
-  await page.getByRole("button", { name: "Remove key", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Remove Gemini key", exact: true })
+    .click();
   await expect
     .poll(() =>
       page.evaluate(
-        async () => (await chrome.storage.local.get("apiKey")).apiKey,
+        async () =>
+          (
+            (await chrome.storage.local.get("apiKeys")) as {
+              apiKeys?: { gemini?: string };
+            }
+          ).apiKeys?.gemini,
       ),
     )
     .toBeUndefined();

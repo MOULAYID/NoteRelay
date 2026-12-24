@@ -633,7 +633,7 @@ export function StudyDocuments({
               </button>
             </div>
             <p className="hint">
-              PDF generation happens on your device without Gemini. PDFs
+              PDF generation happens on your device without an AI provider. PDFs
               preserve supported Markdown formatting; complex LaTeX, raw HTML,
               and images remain text. Imported backups must remain under 8 MB;
               PDF export is limited to 2 million source characters.
