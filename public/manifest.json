@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "NoteRelay",
   "description": "Record or import lectures locally, transcribe with your Gemini key, and study with timestamp-linked notes. No account needed.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "minimum_chrome_version": "116",
   "permissions": [
     "tabCapture",

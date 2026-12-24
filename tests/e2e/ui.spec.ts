@@ -79,11 +79,11 @@ test("browser-rendered interface: navigation and microphone settings with explic
   await expect(
     page.getByRole("heading", { name: "Capture. Transcript. Study." }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "♩ Microphone", exact: true }).click();
+  await page.getByRole("button", { name: "Microphone", exact: true }).click();
   await expect(page.getByLabel("Input device")).toBeVisible();
   await page.getByRole("button", { name: "Notes", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "✧ Generate notes" }),
+    page.getByRole("button", { name: "Generate notes" }),
   ).toBeDisabled();
   await page
     .getByRole("button", { name: "Library", exact: false })

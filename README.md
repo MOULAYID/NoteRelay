@@ -10,7 +10,7 @@ NoteRelay is a local-first Chrome extension prototype for recording tab or micro
 
 A local-first Chrome extension for tab audio and classroom microphone recordings. Save the audio first, transcribe with your own Gemini key, and create study materials that link back to their transcript evidence.
 
-> **0.3.0 rebuild (branch `rebuild/v0.3-local-first`):** adds audio import, a labelled sample lecture, preflight + markers, speaker labels, vocabulary, course grouping, accent-insensitive library search, glossary/chapter formats, study mode with local review state, SRT/VTT/flashcard-CSV exports, a full re-importable library backup, and light/dark themes — on the same local database, so existing lectures migrate in place. Hosted sharing/billing remain stage 2/3 design ([docs/STORE_AND_PAID.md](docs/STORE_AND_PAID.md)); evaluation honesty notes in [docs/EVALUATION.md](docs/EVALUATION.md).
+> **0.3.1 rebuild (branch `rebuild/v0.3-local-first`):** adds audio import, a labelled sample lecture, preflight + markers, speaker labels, vocabulary, course grouping, accent-insensitive library search, glossary/chapter formats, study mode with local review state, SRT/VTT/flashcard-CSV exports, a full re-importable library backup, and light/dark themes — on the same local database, so existing lectures migrate in place. Hosted sharing/billing remain stage 2/3 design ([docs/STORE_AND_PAID.md](docs/STORE_AND_PAID.md)); evaluation honesty notes in [docs/EVALUATION.md](docs/EVALUATION.md).
 >
 > **0.2.0 preview:** desktop Chrome, one recording at a time. This is an engineering prototype, not a universal course-platform integration. Read [supported environments and limits](docs/SUPPORT.md) and [verification evidence](docs/TESTING.md).
 
@@ -56,7 +56,7 @@ npm run package
 5. Open Settings (gear), paste your Gemini key, choose models, and save.
 6. For a classroom recording, open **Microphone setup**, explicitly grant microphone permission, then select Microphone in the panel.
 
-`artifacts/NoteRelay-0.3.0.zip` contains the unpacked extension files. Extract it before loading it into Chrome. This repository is not yet a Chrome Web Store listing.
+`artifacts/NoteRelay-0.3.1.zip` contains the unpacked extension files. Extract it before loading it into Chrome. This repository is not yet a Chrome Web Store listing.
 
 ## Gemini configuration
 

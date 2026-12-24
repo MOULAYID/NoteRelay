@@ -74,7 +74,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
     page.getByText("Microphone permission granted.", { exact: false }),
   ).toBeVisible();
   await page.goto(`chrome-extension://${extensionId}/index.html`);
-  await page.getByRole("button", { name: "♩ Microphone", exact: true }).click();
+  await page.getByRole("button", { name: "Microphone", exact: true }).click();
   await page
     .getByRole("button", { name: "● Start recording", exact: true })
     .click();
@@ -120,7 +120,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
   expect(wav.readUInt32LE(40)).toBe(wav.byteLength - 44);
   // Simulate renderer loss while capturing; reopening engine marks saved session interrupted.
   await reopened
-    .getByRole("button", { name: "♩ Microphone", exact: true })
+    .getByRole("button", { name: "Microphone", exact: true })
     .click();
   await reopened
     .getByRole("button", { name: "● Start recording", exact: true })
@@ -133,7 +133,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
   // Trigger a new engine from trusted UI by opening a new recording. Previous session must survive.
   await reopened.reload();
   await reopened
-    .getByRole("button", { name: "♩ Microphone", exact: true })
+    .getByRole("button", { name: "Microphone", exact: true })
     .click();
   await reopened
     .getByRole("button", { name: "● Start recording", exact: true })

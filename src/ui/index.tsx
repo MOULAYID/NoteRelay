@@ -72,6 +72,7 @@ function App() {
     [selectedTranscript, setSelectedTranscript] = useState(""),
     [selectedNotes, setSelectedNotes] = useState("");
   const [documentId, setDocumentId] = useState<string>();
+  const [captureOpen, setCaptureOpen] = useState<boolean | null>(null);
   const [documentsDirty, setDocumentsDirty] = useState(false);
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
@@ -435,8 +436,7 @@ function App() {
   const header = (
     <header>
       <a className="brand" href="index.html">
-        <span className="brand-icon">▥</span>NoteRelay
-        <span className="version">v0.3 local-first</span>
+        <svg className="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="3" height="16" rx="1.5"/><rect x="8.5" y="7" width="3" height="10" rx="1.5"/><rect x="14" y="4" width="3" height="16" rx="1.5"/><rect x="19.5" y="9" width="2" height="6" rx="1"/></svg>NoteRelay
       </a>
       <button
         className="icon-button"
@@ -454,7 +454,7 @@ function App() {
           })
         }
       >
-        ◐
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18V3z" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>
       </button>
       <button
         className="icon-button"
@@ -465,7 +465,7 @@ function App() {
           })
         }
       >
-        ⚙
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M10.3 4.1 10 2.6h4l-.3 1.5a7.6 7.6 0 0 1 2 1.2l1.4-.6 2.8 2.8-.6 1.4c.5.6.9 1.3 1.2 2l1.5.3v4l-1.5.3a7.6 7.6 0 0 1-1.2 2l.6 1.4-2.8 2.8-1.4-.6a7.6 7.6 0 0 1-2 1.2l.3 1.5h-4l.3-1.5a7.6 7.6 0 0 1-2-1.2l-1.4.6-2.8-2.8.6-1.4a7.6 7.6 0 0 1-1.2-2L2 16.2v-4l1.5-.3c.3-.7.7-1.4 1.2-2L4.1 8.5l2.8-2.8 1.4.6c.6-.5 1.3-.9 2-1.2z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
     </header>
   );
@@ -836,28 +836,56 @@ function App() {
   return (
     <main className={wide ? "workspace wide" : "workspace"}>
       {header}
-      <div className="intro">
-        <div className="eyebrow">YOUR LECTURE, CONNECTED</div>
-        <h1>Capture. Transcript. Study.</h1>
-        <p className="muted">Record or import a lecture, then review it by timestamp — no account needed.</p>
-      </div>
+      {sessions.length === 0 && (
+        <div className="intro">
+          <h1>Capture. Transcript. Study.</h1>
+          <p className="muted">Record or import a lecture, then review it by timestamp — no account needed.</p>
+        </div>
+      )}
       {alerts}
-      {(view !== "documents" || engine.active) && (
+      {(view !== "documents" || engine.active) &&
+        !(engine.active || (captureOpen ?? sessions.length === 0)) && (
+          <div className="capture-bar">
+            <button className="full" onClick={() => setCaptureOpen(true)}>
+              + New lecture
+            </button>
+            <label className="file-button">
+              Import audio
+              <input
+                type="file"
+                accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.opus,.webm,.flac"
+                aria-label="Import audio file"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void perform(async () => importFile(file));
+                }}
+              />
+            </label>
+          </div>
+        )}
+      {(view !== "documents" || engine.active) &&
+        (engine.active || (captureOpen ?? sessions.length === 0)) && (
         <section className="capture card">
+          {sessions.length > 0 && !engine.active && (
+            <button className="text-button capture-close" onClick={() => setCaptureOpen(false)}>
+              Close
+            </button>
+          )}
           <div className="source-toggle">
             <button
               className={source === "tab" ? "chosen" : ""}
               disabled={engine.active || busy}
               onClick={() => setSource("tab")}
             >
-              ▣ Browser tab
+              Browser tab
             </button>
             <button
               className={source === "microphone" ? "chosen" : ""}
               disabled={engine.active || busy}
               onClick={() => setSource("microphone")}
             >
-              ♩ Microphone
+              Microphone
             </button>
           </div>
           {source === "microphone" && (
@@ -967,7 +995,7 @@ function App() {
                 disabled={busy}
                 onClick={() => void perform(async () => markMoment())}
               >
-                ⚑ Marker
+                Add marker
               </button>
               <button
                 className="stop"
@@ -987,7 +1015,7 @@ function App() {
               disabled={busy || !authorized}
               onClick={() => void perform(start)}
             >
-              ● Start recording
+              Start recording
             </button>
           )}
           {engine.active && (
@@ -1003,7 +1031,7 @@ function App() {
           )}
           <div className="local-status">
             ✓{" "}
-            {session
+            {session && session.totalSamples > 0
               ? `Saved locally through ${stamp(session.totalSamples / session.sampleRate)}`
               : "Audio is saved locally before processing"}
           </div>
@@ -1062,7 +1090,9 @@ function App() {
       {view !== "documents" && session && (
         <div className="session-heading">
           <strong>{session.title}</strong>
-          <span className={`status ${session.state}`}>{session.state}</span>
+          <span className={`status ${session.state}`}>
+            {session.state === "stopped" ? "Saved" : session.state}
+          </span>
         </div>
       )}
       {session?.error && <div className="notice">{session.error}</div>}
@@ -1315,7 +1345,7 @@ function App() {
       {view === "notes" && (
         <>
           <div className="card">
-            <h2>Make it yours</h2>
+            <h2>Generate study material</h2>
             <div className="fields">
               <label>
                 Format
@@ -1366,16 +1396,38 @@ function App() {
               className="full"
               disabled={
                 busy ||
+                !hasKey ||
                 !transcript?.segments.length ||
                 transcript.status !== "complete"
               }
               onClick={() => void perform(generate)}
             >
-              ✧ Generate notes
+              Generate notes
             </button>
-            <p className="hint">
-              Uses your saved transcript. Audio is not sent again.
-            </p>
+            {hasKey ? (
+              <p className="hint">
+                Uses your saved transcript. Audio is not sent again.
+              </p>
+            ) : (
+              <p className="hint">
+                Add a Gemini API key in{" "}
+                <button
+                  className="text-button"
+                  onClick={() =>
+                    void perform(async () => {
+                      await command({ type: "OPEN", page: "settings" });
+                    })
+                  }
+                >
+                  Settings
+                </button>{" "}
+                to generate notes. Get a free key at{" "}
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+                  aistudio.google.com/apikey
+                </a>
+                . Recording, import, search and exports work without one.
+              </p>
+            )}
           </div>
           {note ? (
             <>
@@ -1400,7 +1452,13 @@ function App() {
               )}
               <article className="notes-document">
                 <h2>{note.title}</h2>
-                {note.sections.map((s, i) => (
+                {(note.format === "flashcards" || note.format === "quiz") && (
+                  <p className="hint">
+                    Answers stay hidden until you reveal them in Study mode
+                    below. Export Markdown or CSV for the full answer key.
+                  </p>
+                )}
+                {note.format !== "flashcards" && note.format !== "quiz" && note.sections.map((s, i) => (
                   <section key={i}>
                     <h3>{s.heading}</h3>
                     {s.kind === "explanation" && (
@@ -1473,6 +1531,27 @@ function App() {
                         {revealed[key] ? (
                           <>
                             <p>{card.back}</p>
+                            <div className="sources">
+                              {card.sourceIds.map((sid) => {
+                                const sourceSegment = transcripts
+                                  .find((t) => t.id === note.transcriptId)
+                                  ?.segments.find((x) => x.id === sid);
+                                return sourceSegment ? (
+                                  <button
+                                    className="timestamp"
+                                    key={sid}
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void perform(async () =>
+                                        playback(sourceSegment.start),
+                                      )
+                                    }
+                                  >
+                                    Source {stamp(sourceSegment.start)}
+                                  </button>
+                                ) : null;
+                              })}
+                            </div>
                             <div className="button-row">
                               <button className="secondary" onClick={() => void perform(async () => reviewCard(key, "known"))}>
                                 I know this
@@ -1508,7 +1587,7 @@ function App() {
             </>
           ) : (
             <div className="empty">
-              <h2>Turn listening into understanding</h2>
+              <h2>No notes yet</h2>
               <p>
                 Generate source-linked notes once your transcript is complete.
               </p>
@@ -1596,7 +1675,7 @@ function App() {
                 }}
               >
                 <span className="lecture-icon">
-                  {s.source === "tab" ? "▣" : s.source === "microphone" ? "♩" : s.source === "sample" ? "✦" : "⇩"}
+                  {s.source === "tab" ? "Tab" : s.source === "microphone" ? "Mic" : s.source === "sample" ? "Sample" : "File"}
                 </span>
                 <span>
                   <strong>{s.title}</strong>

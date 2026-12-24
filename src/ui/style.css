@@ -702,3 +702,19 @@ summary {
 :root[data-theme="dark"] .notice { background: #1b2c44; color: #dbe7fa; }
 :root[data-theme="dark"] .notice.danger { background: #3d1d1d; color: #ffd7d7; }
 :root[data-theme="dark"] .notice.success { background: #173526; color: #c9f2dc; }
+
+/* v0.3.1 polish */
+.brand-icon { width: 22px; height: 22px; fill: #245ce4; vertical-align: -4px; margin-right: 7px; }
+.icon-button svg { width: 19px; height: 19px; display: block; }
+.capture-bar { display: flex; gap: 8px; margin: 14px 0; }
+.capture-bar .full { flex: 1; }
+.capture-bar .file-button { display: inline-flex; align-items: center; }
+.capture-close { float: right; }
+:root[data-theme="dark"] .source-toggle { background: #101a29; }
+:root[data-theme="dark"] .source-toggle button { color: #9fb0c7; background: transparent; }
+:root[data-theme="dark"] .source-toggle .chosen { background: #1b2c44; color: #a9c6ff; box-shadow: none; }
+:root[data-theme="dark"] .timestamp { background: #1b2c44; color: #a9c6ff; }
+:root[data-theme="dark"] .status { background: #1b2c44; color: #a9c6ff; }
+:root[data-theme="dark"] .count { background: #1b2c44; color: #a9c6ff; }
+:root[data-theme="dark"] .explanation { background: #1b2c44; color: #a9c6ff; }
+:root[data-theme="dark"] .brand-icon { fill: #a9c6ff; }
