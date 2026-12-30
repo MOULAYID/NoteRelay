@@ -100,7 +100,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
   ).toBeVisible();
   await reopened.getByRole("button", { name: "Stop & save" }).click();
   await expect(
-    reopened.getByRole("button", { name: "Start recording", exact: true }),
+    reopened.getByRole("button", { name: "+ New lecture", exact: true }),
   ).toBeVisible();
   await reopened
     .getByRole("button", { name: "Library", exact: false })
@@ -121,6 +121,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
   expect(wav.byteLength).toBeGreaterThan(44);
   expect(wav.readUInt32LE(40)).toBe(wav.byteLength - 44);
   // Simulate renderer loss while capturing; reopening engine marks saved session interrupted.
+  await reopened.getByRole("button", { name: "+ New lecture", exact: true }).click();
   await reopened
     .getByRole("button", { name: "Microphone", exact: true })
     .click();
@@ -135,6 +136,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
   await sw.evaluate(() => chrome.offscreen.closeDocument());
   // Trigger a new engine from trusted UI by opening a new recording. Previous session must survive.
   await reopened.reload();
+  await reopened.getByRole("button", { name: "+ New lecture", exact: true }).click();
   await reopened
     .getByRole("button", { name: "Microphone", exact: true })
     .click();
