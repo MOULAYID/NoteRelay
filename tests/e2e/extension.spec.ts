@@ -75,8 +75,10 @@ test("microphone records locally across panel closure; pause, resume, export, an
   ).toBeVisible();
   await page.goto(`chrome-extension://${extensionId}/index.html`);
   await page.getByRole("button", { name: "Microphone", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Start recording", exact: true })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "I am authorized to record this lecture" }).check();
   await page
-    .getByRole("button", { name: "● Start recording", exact: true })
+    .getByRole("button", { name: "Start recording", exact: true })
     .click();
   await expect(page.getByRole("button", { name: "Stop & save" })).toBeVisible();
   await expect(page.locator(".timer")).not.toHaveText("00:00", {
@@ -98,7 +100,7 @@ test("microphone records locally across panel closure; pause, resume, export, an
   ).toBeVisible();
   await reopened.getByRole("button", { name: "Stop & save" }).click();
   await expect(
-    reopened.getByRole("button", { name: "● Start recording", exact: true }),
+    reopened.getByRole("button", { name: "Start recording", exact: true }),
   ).toBeVisible();
   await reopened
     .getByRole("button", { name: "Library", exact: false })
@@ -122,8 +124,9 @@ test("microphone records locally across panel closure; pause, resume, export, an
   await reopened
     .getByRole("button", { name: "Microphone", exact: true })
     .click();
+  await reopened.getByRole("checkbox", { name: "I am authorized to record this lecture" }).check();
   await reopened
-    .getByRole("button", { name: "● Start recording", exact: true })
+    .getByRole("button", { name: "Start recording", exact: true })
     .click();
   await expect(reopened.locator(".timer")).not.toHaveText("00:00", {
     timeout: 10000,
@@ -135,8 +138,9 @@ test("microphone records locally across panel closure; pause, resume, export, an
   await reopened
     .getByRole("button", { name: "Microphone", exact: true })
     .click();
+  await reopened.getByRole("checkbox", { name: "I am authorized to record this lecture" }).check();
   await reopened
-    .getByRole("button", { name: "● Start recording", exact: true })
+    .getByRole("button", { name: "Start recording", exact: true })
     .click();
   await expect(
     reopened.getByRole("button", { name: "Stop & save" }),
@@ -234,7 +238,9 @@ test("discovers models and shows a safe HTTP diagnostic for rejected audio reque
   await page
     .getByRole("button", { name: "Load available models", exact: true })
     .click();
-  await expect(page.locator("datalist option")).toHaveCount(1);
+  await expect(page.getByText("1 Gemini GenerateContent models loaded.", { exact: false })).toBeVisible();
+  await expect(page.locator('#transcription-models option[value="gemini-3.5-flash-lite"]')).toHaveCount(1);
+  await expect(page.locator('#notes-models option[value="gemini-3.5-flash-lite"]')).toHaveCount(1);
   await page
     .getByRole("button", { name: "Use current defaults", exact: true })
     .click();

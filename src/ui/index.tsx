@@ -313,6 +313,7 @@ function App() {
       deviceId: device || undefined,
       progressive: settings.progressive,
     });
+    setAuthorized(false);
     setSelected(result.sessionId);
     setView("transcript");
   }
@@ -814,22 +815,22 @@ function App() {
                 </label>
               </div>
               <datalist id="transcription-models">
-                {[
+                {Array.from(new Set([
                   ...transcriptionInfo.transcriptionModelSuggestions,
                   ...(settings.transcriptionProvider === "gemini"
                     ? models.map((m) => m.id)
                     : []),
-                ].map((model) => (
+                ])).map((model) => (
                   <option key={model} value={model} />
                 ))}
               </datalist>
               <datalist id="notes-models">
-                {[
+                {Array.from(new Set([
                   ...notesInfo.notesModelSuggestions,
                   ...(settings.notesProvider === "gemini"
                     ? models.map((m) => m.id)
                     : []),
-                ].map((model) => (
+                ])).map((model) => (
                   <option key={model} value={model} />
                 ))}
               </datalist>
